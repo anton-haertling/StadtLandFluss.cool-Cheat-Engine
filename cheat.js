@@ -39,9 +39,9 @@ Regeln:
 - Die Kategorie muss exakt übernommen werden.
 - Jede Antwort muss mit dem angegebenen Buchstaben beginnen.
 - Verwende echte und bekannte deutsche Begriffe.
-- Verwende soweit wie möglich Orte, Flüsse usw aus Deutschland.
-- Gib eher gewöhnliche als ungewöhnliche antworten.
-- Gib zeitgerechte und Umgangssprachliche antworten.
+- Verwende soweit wie möglich Orte, Flüsse usw. aus Deutschland.
+- Gib eher gewöhnliche als ungewöhnliche Antworten.
+- Gib zeitgerechte und umgangssprachliche Antworten.
 - Keine Erklärungen.
 - Keine zusätzlichen Texte.
 - Antworte ausschließlich mit gültigem JSON.
@@ -79,10 +79,7 @@ ${JSON.stringify(words)}
 
         } catch (error) {
 
-            console.error(
-                "Groq Fetch Error:",
-                error
-            );
+            console.error("Groq Fetch Error:", error);
 
             const networkError =
                 new Error("🌐 Netzwerkfehler");
@@ -94,10 +91,6 @@ ${JSON.stringify(words)}
         }
 
 
-        // ========================================================
-        // JSON-Antwort auslesen
-        // ========================================================
-
         let data;
 
         try {
@@ -106,20 +99,13 @@ ${JSON.stringify(words)}
 
         } catch (error) {
 
-            console.error(
-                "Groq JSON Error:",
-                error
-            );
+            console.error("Groq JSON Error:", error);
 
             throw new Error(
                 "⚠️ Ungültige Serverantwort"
             );
         }
 
-
-        // ========================================================
-        // HTTP FEHLER
-        // ========================================================
 
         if (!response.ok) {
 
@@ -194,7 +180,8 @@ ${JSON.stringify(words)}
                     break;
 
                 default:
-                    message = `❌ API-Fehler (${response.status})`;
+                    message =
+                        `❌ API-Fehler (${response.status})`;
                     type = "UNKNOWN_ERROR";
             }
 
@@ -214,10 +201,6 @@ ${JSON.stringify(words)}
         }
 
 
-        // ========================================================
-        // Antwort überprüfen
-        // ========================================================
-
         if (
             !data.choices ||
             !data.choices[0] ||
@@ -235,10 +218,6 @@ ${JSON.stringify(words)}
             );
         }
 
-
-        // ========================================================
-        // JSON parsen
-        // ========================================================
 
         let result;
 
@@ -263,10 +242,6 @@ ${JSON.stringify(words)}
         }
 
 
-        // ========================================================
-        // Ergebnis überprüfen
-        // ========================================================
-
         if (
             !result ||
             !Array.isArray(result.answers)
@@ -289,6 +264,215 @@ ${JSON.stringify(words)}
 
 
     // ============================================================
+    // GROQ REROLL
+    // ============================================================
+
+    async function rerollAnswer(
+        category,
+        letter,
+        previousAnswer,
+        apiKey
+    ) {
+
+        let response;
+
+        try {
+
+            response = await fetch(
+                "https://api.groq.com/openai/v1/chat/completions",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${apiKey}`
+                    },
+
+                    body: JSON.stringify({
+
+                        model:
+                            "llama-3.3-70b-versatile",
+
+                        temperature:
+                            0.5,
+
+                        messages: [
+
+                            {
+                                role: "system",
+
+                                content: `
+Du bist ein Assistent für das deutsche Wortspiel Stadt-Land-Fluss.
+
+Finde eine NEUE passende Antwort für die angegebene Kategorie.
+
+Regeln:
+
+- Die Antwort muss mit dem angegebenen Buchstaben beginnen.
+- Die Kategorie muss exakt übernommen werden.
+- Die Antwort muss ein echtes und bekanntes deutsches Wort sein.
+- Verwende möglichst gewöhnliche und zeitgemäße Begriffe.
+- Verwende bei Orten, Flüssen usw. möglichst bekannte deutsche Beispiele.
+- Die vorherige Antwort darf NICHT erneut verwendet werden.
+- Keine Erklärungen.
+- Keine zusätzlichen Texte.
+- Antworte ausschließlich mit gültigem JSON.
+
+Format:
+
+{
+    "category": "Kategorie",
+    "answer": "Neue Antwort"
+}
+`
+                            },
+
+                            {
+                                role: "user",
+
+                                content: `
+Buchstabe: ${letter}
+
+Kategorie: ${category}
+
+Vorherige Antwort:
+${previousAnswer}
+
+Finde eine andere Antwort als "${previousAnswer}".
+`
+                            }
+
+                        ],
+
+                        response_format: {
+                            type: "json_object"
+                        }
+
+                    })
+                }
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Groq Reroll Fetch Error:",
+                error
+            );
+
+            throw new Error(
+                "🌐 Netzwerkfehler beim Reroll"
+            );
+        }
+
+
+        let data;
+
+        try {
+
+            data =
+                await response.json();
+
+        } catch (error) {
+
+            throw new Error(
+                "⚠️ Ungültige Serverantwort"
+            );
+        }
+
+
+        if (!response.ok) {
+
+            console.error(
+                "Groq Reroll Error:",
+                data
+            );
+
+            if (
+                response.status === 401
+            ) {
+                throw new Error(
+                    "🔑 Groq API-Key ungültig"
+                );
+            }
+
+            if (
+                response.status === 429
+            ) {
+                throw new Error(
+                    "⏳ Rate-Limit erreicht"
+                );
+            }
+
+            throw new Error(
+                `❌ API-Fehler (${response.status})`
+            );
+        }
+
+
+        if (
+            !data.choices ||
+            !data.choices[0] ||
+            !data.choices[0].message ||
+            !data.choices[0].message.content
+        ) {
+
+            throw new Error(
+                "⚠️ Keine gültige Antwort erhalten"
+            );
+        }
+
+
+        let result;
+
+        try {
+
+            result =
+                JSON.parse(
+                    data.choices[0]
+                        .message
+                        .content
+                );
+
+        } catch (error) {
+
+            throw new Error(
+                "⚠️ Antwort konnte nicht verarbeitet werden"
+            );
+        }
+
+
+        if (
+            !result ||
+            !result.category ||
+            !result.answer
+        ) {
+
+            throw new Error(
+                "⚠️ Ungültiges Antwortformat"
+            );
+        }
+
+
+        // Sicherheit: Falls Groq trotzdem dieselbe
+        // Antwort zurückgibt, erneut versuchen.
+
+        if (
+            result.answer.trim().toLowerCase() ===
+            previousAnswer.trim().toLowerCase()
+        ) {
+
+            throw new Error(
+                "⚠️ Groq hat erneut dieselbe Antwort geliefert."
+            );
+        }
+
+
+        return result;
+    }
+
+
+
+    // ============================================================
     // WEBSITE AUSLESEN
     // ============================================================
 
@@ -301,10 +485,12 @@ ${JSON.stringify(words)}
                     ".input-group-text span"
                 )
             ]
+
                 .map(
                     span =>
                         span.textContent.trim()
                 )
+
                 .filter(Boolean);
         }
 
@@ -320,10 +506,12 @@ ${JSON.stringify(words)}
                 return null;
             }
 
+
             const match =
                 span.textContent.match(
                     /Buchstabe:\s*([A-ZÄÖÜ])/i
                 );
+
 
             return match
                 ? match[1].toUpperCase()
@@ -340,11 +528,31 @@ ${JSON.stringify(words)}
     function escapeHtml(value) {
 
         return String(value)
-            .replaceAll("&", "&amp;")
-            .replaceAll("<", "&lt;")
-            .replaceAll(">", "&gt;")
-            .replaceAll('"', "&quot;")
-            .replaceAll("'", "&#039;");
+
+            .replaceAll(
+                "&",
+                "&amp;"
+            )
+
+            .replaceAll(
+                "<",
+                "&lt;"
+            )
+
+            .replaceAll(
+                ">",
+                "&gt;"
+            )
+
+            .replaceAll(
+                '"',
+                "&quot;"
+            )
+
+            .replaceAll(
+                "'",
+                "&#039;"
+            );
     }
 
 
@@ -365,7 +573,9 @@ ${JSON.stringify(words)}
 
 
         const container =
-            document.createElement("div");
+            document.createElement(
+                "div"
+            );
 
         container.id =
             "groq-cheat-ui";
@@ -475,7 +685,9 @@ ${JSON.stringify(words)}
         // ========================================================
 
         const style =
-            document.createElement("style");
+            document.createElement(
+                "style"
+            );
 
 
         style.textContent = `
@@ -741,12 +953,9 @@ ${JSON.stringify(words)}
 
                 display: flex;
 
-                justify-content:
-                    space-between;
-
                 align-items: center;
 
-                gap: 10px;
+                gap: 8px;
 
                 padding:
                     9px 10px;
@@ -758,6 +967,14 @@ ${JSON.stringify(words)}
             }
 
 
+            .groq-result-content {
+
+                flex: 1;
+
+                min-width: 0;
+            }
+
+
             .groq-category {
 
                 color:
@@ -765,6 +982,8 @@ ${JSON.stringify(words)}
 
                 font-size:
                     12px;
+
+                display: block;
             }
 
 
@@ -776,8 +995,89 @@ ${JSON.stringify(words)}
                 font-weight:
                     bold;
 
-                text-align:
-                    right;
+                display: block;
+
+                margin-top: 2px;
+
+                word-break: break-word;
+            }
+
+
+            .groq-reroll {
+
+                flex-shrink: 0;
+
+                width: 30px;
+
+                height: 30px;
+
+                border: none;
+
+                border-radius: 6px;
+
+                background: #3f3f46;
+
+                color: #fff;
+
+                font-size: 18px;
+
+                cursor: pointer;
+
+                display: flex;
+
+                align-items: center;
+
+                justify-content: center;
+
+                transition:
+                    background 0.15s,
+                    transform 0.15s;
+            }
+
+
+            .groq-reroll:hover {
+
+                background:
+                    #ea580c;
+
+                transform:
+                    rotate(45deg);
+            }
+
+
+            .groq-reroll:disabled {
+
+                background:
+                    #52525b;
+
+                cursor:
+                    not-allowed;
+
+                transform:
+                    none;
+
+                opacity:
+                    0.7;
+            }
+
+
+            .groq-reroll.loading {
+
+                animation:
+                    groq-spin 0.8s linear infinite;
+            }
+
+
+            @keyframes groq-spin {
+
+                from {
+                    transform: rotate(0deg);
+                }
+
+                to {
+                    transform: rotate(360deg);
+                }
+
             }
 
         `;
@@ -850,6 +1150,213 @@ ${JSON.stringify(words)}
 
 
     // ============================================================
+    // EIN ERGEBNIS ERSTELLEN
+    // ============================================================
+
+    function createResultElement(
+        category,
+        answer,
+        letter,
+        apiKey
+    ) {
+
+        const result =
+            document.createElement(
+                "div"
+            );
+
+        result.className =
+            "groq-result";
+
+
+        result.dataset.category =
+            category;
+
+        result.dataset.answer =
+            answer;
+
+
+        result.innerHTML = `
+
+            <div class="groq-result-content">
+
+                <span class="groq-category">
+                    ${escapeHtml(category)}
+                </span>
+
+                <span class="groq-answer">
+                    ${escapeHtml(answer)}
+                </span>
+
+            </div>
+
+            <button
+                class="groq-reroll"
+                title="Neue Antwort generieren"
+                aria-label="Neue Antwort generieren"
+            >
+                ↻
+            </button>
+        `;
+
+
+        const rerollButton =
+            result.querySelector(
+                ".groq-reroll"
+            );
+
+
+        rerollButton.addEventListener(
+            "click",
+            async () => {
+
+                await handleReroll(
+                    result,
+                    category,
+                    letter,
+                    apiKey
+                );
+            }
+        );
+
+
+        return result;
+    }
+
+
+
+    // ============================================================
+    // REROLL
+    // ============================================================
+
+    async function handleReroll(
+        resultElement,
+        category,
+        letter,
+        apiKey
+    ) {
+
+        const button =
+            resultElement.querySelector(
+                ".groq-reroll"
+            );
+
+
+        const answerElement =
+            resultElement.querySelector(
+                ".groq-answer"
+            );
+
+
+        const previousAnswer =
+            resultElement.dataset.answer;
+
+
+        if (!previousAnswer) {
+            return;
+        }
+
+
+        button.disabled =
+            true;
+
+        button.classList.add(
+            "loading"
+        );
+
+        button.textContent =
+            "↻";
+
+
+        answerElement.textContent =
+            "Generiere...";
+
+
+        try {
+
+            const result =
+                await rerollAnswer(
+                    category,
+                    letter,
+                    previousAnswer,
+                    apiKey
+                );
+
+
+            const newAnswer =
+                result.answer.trim();
+
+
+            // ----------------------------------------------------
+            // Zusätzliche Prüfung
+            // ----------------------------------------------------
+
+            if (
+                newAnswer.toLowerCase() ===
+                previousAnswer.trim().toLowerCase()
+            ) {
+
+                throw new Error(
+                    "⚠️ Die neue Antwort ist identisch."
+                );
+            }
+
+
+            // ----------------------------------------------------
+            // Neue Antwort anzeigen
+            // ----------------------------------------------------
+
+            answerElement.textContent =
+                newAnswer;
+
+
+            resultElement.dataset.answer =
+                newAnswer;
+
+
+        } catch (error) {
+
+            console.error(
+                "Groq Reroll:",
+                error
+            );
+
+
+            answerElement.textContent =
+                previousAnswer;
+
+
+            const status =
+                document.getElementById(
+                    "groq-status"
+                );
+
+
+            status.textContent =
+                error.message ||
+                "❌ Reroll fehlgeschlagen";
+
+            status.className =
+                "groq-error";
+
+
+        } finally {
+
+            button.disabled =
+                false;
+
+            button.classList.remove(
+                "loading"
+            );
+
+            button.textContent =
+                "↻";
+        }
+    }
+
+
+
+    // ============================================================
     // ANTWORTEN GENERIEREN
     // ============================================================
 
@@ -898,16 +1405,14 @@ ${JSON.stringify(words)}
             );
 
 
-        // --------------------------------------------------------
-        // Zurücksetzen
-        // --------------------------------------------------------
+        results.innerHTML =
+            "";
 
-        results.innerHTML = "";
+        status.textContent =
+            "";
 
-        status.textContent = "";
-
-        status.className = "";
-
+        status.className =
+            "";
 
 
         // --------------------------------------------------------
@@ -924,7 +1429,6 @@ ${JSON.stringify(words)}
 
             return;
         }
-
 
 
         // --------------------------------------------------------
@@ -947,7 +1451,6 @@ ${JSON.stringify(words)}
             words.length;
 
 
-
         // --------------------------------------------------------
         // Buchstabe prüfen
         // --------------------------------------------------------
@@ -962,7 +1465,6 @@ ${JSON.stringify(words)}
 
             return;
         }
-
 
 
         // --------------------------------------------------------
@@ -981,12 +1483,12 @@ ${JSON.stringify(words)}
         }
 
 
-
         // --------------------------------------------------------
         // Loading
         // --------------------------------------------------------
 
-        button.disabled = true;
+        button.disabled =
+            true;
 
         button.textContent =
             "Generating...";
@@ -997,7 +1499,6 @@ ${JSON.stringify(words)}
 
         status.className =
             "groq-loading";
-
 
 
         // ========================================================
@@ -1032,41 +1533,18 @@ ${JSON.stringify(words)}
 
 
                 const result =
-                    document.createElement(
-                        "div"
+                    createResultElement(
+                        item.category,
+                        item.answer,
+                        letter,
+                        apiKey
                     );
-
-
-                result.className =
-                    "groq-result";
-
-
-                result.innerHTML = `
-
-                    <span
-                        class="groq-category"
-                    >
-                        ${escapeHtml(
-                            item.category
-                        )}
-                    </span>
-
-                    <span
-                        class="groq-answer"
-                    >
-                        ${escapeHtml(
-                            item.answer
-                        )}
-                    </span>
-
-                `;
 
 
                 results.appendChild(
                     result
                 );
             }
-
 
 
             // ----------------------------------------------------
@@ -1081,7 +1559,6 @@ ${JSON.stringify(words)}
                     "⚠️ Keine Antworten erhalten"
                 );
             }
-
 
 
             // ----------------------------------------------------
@@ -1107,19 +1584,13 @@ ${JSON.stringify(words)}
                 error.message ||
                 "❌ Unbekannter Fehler";
 
-
             status.className =
                 "groq-error";
-        }
 
+        } finally {
 
-        // --------------------------------------------------------
-        // Button wieder aktivieren
-        // --------------------------------------------------------
-
-        finally {
-
-            button.disabled = false;
+            button.disabled =
+                false;
 
             button.textContent =
                 "Generate Answers";
