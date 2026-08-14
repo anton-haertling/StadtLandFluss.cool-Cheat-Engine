@@ -1,0 +1,3 @@
+Öffne die Entwicklertools gehe zur Konsole und füge dies ein.
+
+https://raw.githubusercontent.com/anton-haertling/StadtLandFluss.cool-Cheat-Engine/main/cheat.js
