@@ -497,24 +497,54 @@ Finde eine andere Antwort als "${previousAnswer}".
 
         getLetter() {
 
-            const span =
-                document.querySelector(
-                    'span.badge.text-bg-success.clickable[data-original-title="Neuen Buchstaben generieren"]'
+            // Zuerst gezielt nach dem Buchstaben-Badge suchen
+            const badges =
+                document.querySelectorAll(
+                    "span.badge"
                 );
 
-            if (!span) {
-                return null;
+
+            for (const span of badges) {
+
+                const text =
+                    span.textContent
+                        .trim()
+                        .replace(/\s+/g, " ");
+
+
+                // Unterstützt z.B.:
+                // "Buchstabe: *A"
+                // "Buchstabe: A"
+                // "Buchstabe: * Ä"
+                // "Buchstabe: B"
+                const match =
+                    text.match(
+                        /Buchstabe\s*:\s*\*?\s*([A-ZÄÖÜ])/iu
+                    );
+
+
+                if (match) {
+
+                    return match[1]
+                        .toLocaleUpperCase("de-DE");
+                }
             }
 
 
+            // Fallback: gesamten Seiteninhalt durchsuchen
+            const bodyText =
+                document.body.innerText
+                    .replace(/\s+/g, " ");
+
+
             const match =
-                span.textContent.match(
-                    /Buchstabe:\s*([A-ZÄÖÜ])/i
+                bodyText.match(
+                    /Buchstabe\s*:\s*\*?\s*([A-ZÄÖÜ])/iu
                 );
 
 
             return match
-                ? match[1].toUpperCase()
+                ? match[1].toLocaleUpperCase("de-DE")
                 : null;
         }
     }
