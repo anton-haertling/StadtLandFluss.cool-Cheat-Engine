@@ -796,6 +796,9 @@ Finde eine andere Antwort als "${previousAnswer}".
             .groq-content {
 
                 padding: 15px;
+                max-height: calc(100vh - 80px);
+                overflow-y: auto;
+                box-sizing: border-box;
             }
 
 
